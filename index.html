@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Core Concepts — Async · Decoupling · Autoscaling · ODBC</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=IBM+Plex+Mono:wght@400;500&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #faf8f4;
+  --ink: #1a1714;
+  --surface: #f0ede6;
+  --border: #d9d3c8;
+  --rule: #c8c0b0;
+  --async: #c0392b;
+  --decouple: #2471a3;
+  --autoscale: #1e8449;
+  --odbc: #6c3483;
+  --muted: #7a6f61;
+  --mono: 'IBM Plex Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --serif: 'Lora', serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-x: hidden;
+}
+
+/* Grain overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+/* NAV */
+nav {
+  position: sticky; top: 0;
+  z-index: 100;
+  background: rgba(250,248,244,0.95);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+}
+
+.nav-logo {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.nav-links {
+  display: flex;
+  gap: 0;
+  list-style: none;
+}
+
+.nav-links a {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 6px 14px;
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+  transition: color 0.2s;
+}
+.nav-links li:first-child a { border-left: 1px solid var(--border); }
+.nav-links a:hover { color: var(--ink); }
+
+/* HERO */
+.hero {
+  padding: 100px 80px 80px;
+  border-bottom: 2px solid var(--ink);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.hero h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(40px, 6vw, 80px);
+  line-height: 1;
+  letter-spacing: -1px;
+  max-width: 800px;
+}
+
+.hero h1 em { font-style: italic; font-family: var(--serif); font-weight: 400; }
+
+.hero-desc {
+  margin-top: 28px;
+  max-width: 560px;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.concept-pills {
+  display: flex;
+  gap: 10px;
+  margin-top: 40px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  padding: 6px 14px;
+  border-radius: 100px;
+  border: 1.5px solid;
+  text-transform: uppercase;
+}
+
+.pill.async { border-color: var(--async); color: var(--async); background: rgba(192,57,43,0.06); }
+.pill.decouple { border-color: var(--decouple); color: var(--decouple); background: rgba(36,113,163,0.06); }
+.pill.autoscale { border-color: var(--autoscale); color: var(--autoscale); background: rgba(30,132,73,0.06); }
+.pill.odbc { border-color: var(--odbc); color: var(--odbc); background: rgba(108,52,131,0.06); }
+
+.hero-number {
+  position: absolute;
+  right: 80px; bottom: -20px;
+  font-family: var(--display);
+  font-size: 200px;
+  font-weight: 800;
+  color: var(--surface);
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* SECTION LAYOUT */
+.concept-section {
+  border-bottom: 1px solid var(--border);
+  padding: 80px;
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.concept-section.visible { opacity: 1; transform: translateY(0); }
+
+.section-stripe {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 48px;
+}
+
+.section-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 2px;
+}
+
+.section-rule { flex: 1; height: 1px; background: var(--border); }
+
+.section-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border-radius: 2px;
+}
+
+.badge-async { background: var(--async); color: #fff; }
+.badge-decouple { background: var(--decouple); color: #fff; }
+.badge-autoscale { background: var(--autoscale); color: #fff; }
+.badge-odbc { background: var(--odbc); color: #fff; }
+
+.section-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.5px;
+  margin-bottom: 16px;
+}
+
+.section-tagline {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 20px;
+  color: var(--muted);
+  margin-bottom: 36px;
+  padding-left: 20px;
+  border-left: 3px solid var(--border);
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: start;
+}
+
+.prose { color: var(--ink); line-height: 1.85; }
+.prose p { margin-bottom: 16px; }
+.prose strong { font-family: var(--display); font-weight: 700; letter-spacing: 0.3px; }
+
+/* DIAGRAM BOXES */
+.diagram {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 28px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.9;
+  position: relative;
+}
+
+.diagram .d-label {
+  position: absolute;
+  top: -1px; left: 20px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 0 0 3px 3px;
+}
+
+.d-comment { color: var(--muted); }
+.d-red { color: var(--async); }
+.d-blue { color: var(--decouple); }
+.d-green { color: var(--autoscale); }
+.d-purple { color: var(--odbc); }
+.d-white { color: var(--ink); font-weight: 500; }
+.d-bold { font-weight: 600; }
+
+/* STEP BOXES */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.step-num {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.step-content { padding-top: 6px; }
+.step-title { font-family: var(--display); font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+.step-desc { font-size: 14px; color: var(--muted); }
+
+/* VISUAL ANIMATIONS */
+/* ASYNC ANIMATION */
+.async-demo {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+}
+
+.async-demo .d-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tl-name {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  width: 80px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.tl-track {
+  flex: 1;
+  height: 26px;
+  background: rgba(0,0,0,0.04);
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+}
+
+.tl-block {
+  position: absolute;
+  top: 3px; bottom: 3px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  white-space: nowrap;
+  animation: slideIn 0.6s ease forwards;
+  opacity: 0;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: scaleX(0); transform-origin: left; }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
+.tl-block.send { background: rgba(192,57,43,0.15); color: var(--async); border: 1px solid rgba(192,57,43,0.3); }
+.tl-block.wait { background: rgba(0,0,0,0.06); color: var(--muted); border: 1px dashed var(--border); }
+.tl-block.recv { background: rgba(30,132,73,0.15); color: var(--autoscale); border: 1px solid rgba(30,132,73,0.3); }
+.tl-block.free { background: rgba(36,113,163,0.15); color: var(--decouple); border: 1px solid rgba(36,113,163,0.3); }
+
+/* DECOUPLING VISUAL */
+.decouple-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dc-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 120px;
+  gap: 0;
+  min-height: 60px;
+}
+
+.dc-cell {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  text-align: center;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  line-height: 1.4;
+}
+
+.dc-cell:last-child { border-right: none; }
+.dc-row:last-child .dc-cell { border-bottom: none; }
+
+.dc-header { background: var(--ink); color: var(--bg); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; }
+.dc-producer { background: rgba(192,57,43,0.08); color: var(--async); }
+.dc-queue { background: rgba(36,113,163,0.08); color: var(--decouple); }
+.dc-consumer { background: rgba(30,132,73,0.08); color: var(--autoscale); }
+
+/* AUTOSCALE VISUAL */
+.scale-chart {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 28px 28px 16px;
+  position: relative;
+}
+
+.scale-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 120px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
+}
+
+.scale-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.scale-bar {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  transition: height 1s ease;
+  position: relative;
+}
+
+.scale-bar.load { background: rgba(192,57,43,0.3); border: 1px solid rgba(192,57,43,0.5); }
+.scale-bar.workers { background: rgba(30,132,73,0.3); border: 1px solid rgba(30,132,73,0.5); }
+
+.scale-bar-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-align: center;
+  margin-top: 6px;
+}
+
+.scale-legend {
+  display: flex;
+  gap: 20px;
+  margin-top: 12px;
+  justify-content: center;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.legend-dot {
+  width: 10px; height: 10px;
+  border-radius: 2px;
+}
+
+/* ODBC VISUAL */
+.odbc-visual {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 24px;
+}
+
+.odbc-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.odbc-row {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.odbc-row-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.odbc-row.bad .odbc-row-label { color: var(--async); }
+.odbc-row.good .odbc-row-label { color: var(--autoscale); }
+
+.odbc-stm-flow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.stm-box {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.stm-box.conn { background: rgba(108,52,131,0.12); color: var(--odbc); border: 1px solid rgba(108,52,131,0.3); }
+.stm-box.query { background: rgba(36,113,163,0.12); color: var(--decouple); border: 1px solid rgba(36,113,163,0.3); }
+.stm-box.close { background: rgba(192,57,43,0.12); color: var(--async); border: 1px solid rgba(192,57,43,0.3); }
+.stm-box.reuse { background: rgba(30,132,73,0.12); color: var(--autoscale); border: 1px solid rgba(30,132,73,0.3); }
+.stm-arr { color: var(--muted); font-size: 14px; }
+.stm-cost { font-family: var(--mono); font-size: 10px; color: var(--async); margin-top: 6px; }
+.stm-save { font-family: var(--mono); font-size: 10px; color: var(--autoscale); margin-top: 6px; }
+
+/* CALLOUT */
+.callout {
+  border: 1.5px solid;
+  border-radius: 4px;
+  padding: 18px 22px;
+  margin: 24px 0;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.callout-icon { font-size: 20px; flex-shrink: 0; }
+.callout-text { font-size: 14px; line-height: 1.7; }
+.callout-text strong { font-family: var(--display); font-size: 15px; letter-spacing: 0.3px; }
+
+.callout.async { border-color: rgba(192,57,43,0.4); background: rgba(192,57,43,0.04); }
+.callout.decouple { border-color: rgba(36,113,163,0.4); background: rgba(36,113,163,0.04); }
+.callout.autoscale { border-color: rgba(30,132,73,0.4); background: rgba(30,132,73,0.04); }
+.callout.odbc { border-color: rgba(108,52,131,0.4); background: rgba(108,52,131,0.04); }
+
+/* HOW THEY CONNECT */
+.connect-section {
+  padding: 80px;
+  background: var(--ink);
+  color: var(--bg);
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.connect-section.visible { opacity: 1; transform: translateY(0); }
+
+.connect-section .section-title { color: var(--bg); }
+.connect-section .section-tagline { color: rgba(255,255,255,0.5); border-color: rgba(255,255,255,0.2); }
+.connect-section .section-num { color: rgba(255,255,255,0.3); }
+.connect-section .section-rule { background: rgba(255,255,255,0.1); }
+
+.connect-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 40px 0;
+  background: rgba(255,255,255,0.1);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.connect-card {
+  padding: 28px 24px;
+  background: rgba(255,255,255,0.04);
+  position: relative;
+}
+
+.connect-card:hover { background: rgba(255,255,255,0.08); }
+
+.cc-num {
+  font-family: var(--display);
+  font-size: 48px;
+  font-weight: 800;
+  opacity: 0.15;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.cc-name {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 18px;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.cc-name.async { color: #e74c3c; }
+.cc-name.decouple { color: #5dade2; }
+.cc-name.autoscale { color: #58d68d; }
+.cc-name.odbc { color: #bb8fce; }
+
+.cc-desc {
+  font-size: 13px;
+  color: rgba(255,255,255,0.5);
+  line-height: 1.6;
+}
+
+.connect-flow {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 4px;
+  padding: 28px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 2;
+  color: rgba(255,255,255,0.7);
+}
+
+/* FOOTER */
+footer {
+  padding: 40px 80px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+footer .f-label { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+.progress-bar {
+  position: fixed; top: 52px; left: 0; right: 0;
+  height: 2px; background: rgba(0,0,0,0.06);
+  z-index: 99;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--ink);
+  width: 0%;
+  transition: width 0.1s;
+}
+
+@media (max-width: 900px) {
+  .concept-section, .hero, footer, .connect-section { padding: 40px 24px; }
+  nav { padding: 0 24px; }
+  .nav-links { display: none; }
+  .two-col { grid-template-columns: 1fr; gap: 24px; }
+  .connect-grid { grid-template-columns: 1fr 1fr; }
+  .hero-number { display: none; }
+  .dc-row { grid-template-columns: 80px 1fr 80px; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Concepts</div>
+  <ul class="nav-links">
+    <li><a href="#async">Async</a></li>
+    <li><a href="#decouple">Decoupling</a></li>
+    <li><a href="#autoscale">Autoscaling</a></li>
+    <li><a href="#odbc">ODBC</a></li>
+    <li><a href="#together">Together</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hero-eyebrow">MES Pipeline — Four Core Concepts</div>
+  <h1>Why your pipeline<br>is built <em>this way</em></h1>
+  <p class="hero-desc">Four engineering ideas working together. Understand each one and the whole system clicks into place.</p>
+  <div class="concept-pills">
+    <span class="pill async">Asynchronous</span>
+    <span class="pill decouple">Decoupling</span>
+    <span class="pill autoscale">Autoscaling</span>
+    <span class="pill odbc">ODBC / STM</span>
+  </div>
+  <div class="hero-number">4</div>
+</header>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECTION 1 — ASYNC -->
+<!-- ═══════════════════════════════════════════════ -->
+<section class="concept-section" id="async">
+  <div class="section-stripe">
+    <span class="section-num">01</span>
+    <div class="section-rule"></div>
+    <span class="section-badge badge-async">Asynchronous</span>
+  </div>
+  <div class="section-title">DON'T WAIT.<br>KEEP MOVING.</div>
+  <div class="section-tagline">"Send the query, go do something else, pick up the result later."</div>
+
+  <div class="two-col">
+    <div class="prose">
+      <p><strong>Synchronous</strong> means: you ask a question, you freeze, you wait for the answer, only then you move on. Like calling someone and standing still with the phone to your ear until they respond.</p>
+      <p><strong>Asynchronous</strong> means: you send a message, you immediately go do other things. When the reply arrives, you handle it. You never stood still.</p>
+      <p>In your pipeline: a worker fires a query to the MES database over ODBC. That query takes ~500ms. <strong>Synchronously,</strong> that worker is frozen for 500ms. <strong>Asynchronously,</strong> that worker fires the query and the thread is free to take another job from the queue — or the threadpool can send 8 queries at once, all "in flight" simultaneously.</p>
+
+      <div class="callout async">
+        <span class="callout-icon">⚡</span>
+        <div class="callout-text"><strong>Key insight:</strong> The database is doing the work during those 500ms, not your thread. Async means your CPU doesn't sit idle while waiting for the database to respond.</div>
+      </div>
+
+      <p>The ThreadPool in your system achieves async-like behaviour: 8 workers fire 8 queries. Each one waits for its own response. But from the system's perspective, 8 things are happening "at the same time."</p>
+    </div>
+
+    <div>
+      <div class="async-demo">
+        <div class="d-label" style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:18px;">SYNCHRONOUS vs ASYNCHRONOUS</div>
+
+        <div style="font-family:var(--mono);font-size:10px;color:var(--async);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;">❌ Synchronous (1 worker)</div>
+        <div class="timeline-row">
+          <div class="tl-name">query 1</div>
+          <div class="tl-track">
+            <div class="tl-block send" style="left:0;width:12%;animation-delay:0.1s">send</div>
+            <div class="tl-block wait" style="left:13%;width:34%;animation-delay:0.3s">⏳ waiting…</div>
+            <div class="tl-block recv" style="left:48%;width:10%;animation-delay:0.8s">recv</div>
+          </div>
+        </div>
+        <div class="timeline-row">
+          <div class="tl-name">query 2</div>
+          <div class="tl-track">
+            <div class="tl-block send" style="left:60%;width:10%;animation-delay:1.0s">send</div>
+            <div class="tl-block wait" style="left:71%;width:22%;animation-delay:1.2s">⏳ waiting…</div>
+          </div>
+        </div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--async);margin:8px 0 20px;padding-left:88px;">query 2 can't start until query 1 finishes</div>
+
+        <div style="font-family:var(--mono);font-size:10px;color:var(--autoscale);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;">✓ Async / ThreadPool (8 workers)</div>
+        <div class="timeline-row">
+          <div class="tl-name">worker 1</div>
+          <div class="tl-track">
+            <div class="tl-block send" style="left:0;width:10%;animation-delay:0.1s">send</div>
+            <div class="tl-block free" style="left:11%;width:34%;animation-delay:0.2s">free → next job</div>
+            <div class="tl-block recv" style="left:46%;width:10%;animation-delay:0.6s">recv</div>
+          </div>
+        </div>
+        <div class="timeline-row">
+          <div class="tl-name">worker 2</div>
+          <div class="tl-track">
+            <div class="tl-block send" style="left:0;width:10%;animation-delay:0.15s">send</div>
+            <div class="tl-block free" style="left:11%;width:34%;animation-delay:0.25s">free → next job</div>
+            <div class="tl-block recv" style="left:46%;width:10%;animation-delay:0.65s">recv</div>
+          </div>
+        </div>
+        <div class="timeline-row">
+          <div class="tl-name">worker 3</div>
+          <div class="tl-track">
+            <div class="tl-block send" style="left:0;width:10%;animation-delay:0.2s">send</div>
+            <div class="tl-block free" style="left:11%;width:34%;animation-delay:0.3s">free → next job</div>
+            <div class="tl-block recv" style="left:46%;width:10%;animation-delay:0.7s">recv</div>
+          </div>
+        </div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--autoscale);margin-top:8px;padding-left:88px;">all 3 fired simultaneously — 3× throughput</div>
+      </div>
+
+      <div class="diagram" style="margin-top:16px;" data-label="In Your Pipeline">
+        <span class="d-label">In Your Pipeline</span>
+        <br>
+        <span class="d-comment"># Worker fires query and moves on</span><br>
+        <span class="d-red">executor.submit</span>(poll_table, table_config)<br>
+        <span class="d-comment"># ↑ returns immediately — doesn't wait</span><br>
+        <span class="d-comment"># OS + ODBC driver handles the wait</span><br>
+        <span class="d-comment"># Worker picks up next job from queue</span><br>
+        <br>
+        <span class="d-comment"># Result arrives → callback fires</span><br>
+        <span class="d-green">future.result()</span> <span class="d-comment">← only when needed</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECTION 2 — DECOUPLING -->
+<!-- ═══════════════════════════════════════════════ -->
+<section class="concept-section" id="decouple">
+  <div class="section-stripe">
+    <span class="section-num">02</span>
+    <div class="section-rule"></div>
+    <span class="section-badge badge-decouple">Decoupling</span>
+  </div>
+  <div class="section-title">BREAK THE<br>DEPENDENCY.</div>
+  <div class="section-tagline">"The poller should not know or care what happens to the data after it finds it."</div>
+
+  <div class="two-col">
+    <div class="prose">
+      <p><strong>Coupled</strong> means two components are directly connected — one must wait for the other. If the writer is slow, the poller stops. If PostgreSQL is down, the poller is blocked. They live and die together.</p>
+      <p><strong>Decoupled</strong> means they operate independently. The poller's only job is to find rows and put them somewhere. The writer's only job is to take from that somewhere and save. Neither knows about the other's speed, health, or state.</p>
+      <p>The <strong>queue.Queue(50000)</strong> is the decoupling mechanism. It's a buffer that sits between the poller and the writer. The poller produces into it. The writer consumes from it. They never touch each other directly.</p>
+
+      <div class="callout decouple">
+        <span class="callout-icon">🔗</span>
+        <div class="callout-text"><strong>Why it matters:</strong> PostgreSQL can go down for 5 seconds. With coupling, the poller freezes and tables miss their poll windows. With decoupling, the poller keeps running and fills the queue. When PostgreSQL recovers, the writer drains the backlog. Zero data lost.</div>
+      </div>
+
+      <p>Decoupling also means each component can be changed, replaced, or scaled independently. You could swap PostgreSQL for a different database without touching the poller at all.</p>
+    </div>
+
+    <div>
+      <div class="decouple-visual">
+        <div class="dc-row">
+          <div class="dc-cell dc-header">PRODUCER</div>
+          <div class="dc-cell dc-header">QUEUE BUFFER</div>
+          <div class="dc-cell dc-header">CONSUMER</div>
+        </div>
+        <div class="dc-row">
+          <div class="dc-cell dc-producer" style="font-size:10px;">ODBC Poller<br>8 workers<br>variable speed</div>
+          <div class="dc-cell dc-queue" style="font-size:10px;">queue.Queue<br>(50,000 cap)<br>thread-safe</div>
+          <div class="dc-cell dc-consumer" style="font-size:10px;">Batch Writer<br>4 workers<br>steady pace</div>
+        </div>
+        <div class="dc-row">
+          <div class="dc-cell dc-producer" style="font-size:11px;">puts rows in →<br>doesn't wait</div>
+          <div class="dc-cell dc-queue" style="font-size:11px;">holds rows<br>absorbs bursts</div>
+          <div class="dc-cell dc-consumer" style="font-size:11px;">← takes rows out<br>at own pace</div>
+        </div>
+        <div class="dc-row">
+          <div class="dc-cell" style="font-size:10px;color:var(--muted);">Doesn't know<br>writer exists</div>
+          <div class="dc-cell" style="font-size:10px;color:var(--muted);background:rgba(36,113,163,0.04);">The contract<br>between them</div>
+          <div class="dc-cell" style="font-size:10px;color:var(--muted);">Doesn't know<br>poller exists</div>
+        </div>
+      </div>
+
+      <div class="steps" style="margin-top:20px;">
+        <div class="step">
+          <div class="step-num" style="background:rgba(192,57,43,0.1);color:var(--async);border:1px solid rgba(192,57,43,0.3);">✗</div>
+          <div class="step-content">
+            <div class="step-title" style="color:var(--async);">Coupled (bad)</div>
+            <div class="step-desc">Poller → directly writes to PostgreSQL → if PG slow, poller blocks → poll window missed → data gap</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num" style="background:rgba(30,132,73,0.1);color:var(--autoscale);border:1px solid rgba(30,132,73,0.3);">✓</div>
+          <div class="step-content">
+            <div class="step-title" style="color:var(--autoscale);">Decoupled (good)</div>
+            <div class="step-desc">Poller → queue (instant) → poller free → writer drains queue → PG recovers → catches up → no gap</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagram" data-label="Queue is the contract" style="margin-top:16px;">
+        <span class="d-label">Queue is the contract</span>
+        <br>
+        <span class="d-comment"># Poller side — just put and forget</span><br>
+        <span class="d-blue">row_queue.put</span>({ row_data, table, offset })<br>
+        <span class="d-comment"># ← returns in microseconds always</span><br>
+        <br>
+        <span class="d-comment"># Writer side — just take and save</span><br>
+        <span class="d-green">batch = row_queue.get</span>(timeout=1)<br>
+        <span class="d-comment"># ← blocks only if queue empty</span><br>
+        <span class="d-green">write_to_postgres</span>(batch)
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECTION 3 — AUTOSCALING -->
+<!-- ═══════════════════════════════════════════════ -->
+<section class="concept-section" id="autoscale">
+  <div class="section-stripe">
+    <span class="section-num">03</span>
+    <div class="section-rule"></div>
+    <span class="section-badge badge-autoscale">Autoscaling</span>
+  </div>
+  <div class="section-title">GROW WHEN<br>YOU NEED TO.</div>
+  <div class="section-tagline">"Don't run 32 workers when 8 is enough. Don't run 8 when you need 32."</div>
+
+  <div class="two-col">
+    <div class="prose">
+      <p><strong>Static sizing</strong> means you pick a fixed number of workers forever. If you pick 8, that's what you have at 6am and at peak production. If you pick 32, you're wasting resources most of the day.</p>
+      <p><strong>Autoscaling</strong> means the system watches real load metrics and adjusts the number of workers dynamically. More tables coming online? More data per poll? Scale up. Night shift quiet? Scale down.</p>
+      <p>In your pipeline, the autoscaling logic watches two things: <strong>queue depth</strong> (how full is the buffer?) and <strong>poll rate</strong> (how many tables are firing per second?). If the queue starts filling up consistently, that means the writers can't keep up — add more writer workers. If workers are idle most of the time — reduce them.</p>
+
+      <div class="callout autoscale">
+        <span class="callout-icon">📈</span>
+        <div class="callout-text"><strong>The trigger:</strong> Queue depth is the canary. Empty queue = system is healthy. Queue half-full = still ok. Queue filling up consistently = writers are the bottleneck → scale up writers. Queue always empty but CPU high = pollers are the bottleneck → scale up pollers.</div>
+      </div>
+
+      <p>The capacity math is simple: 1 worker = 2 queries/sec (at 500ms per query). 8 workers = 16 queries/sec. Your current need with 184 tables at 30s avg = 6 polls/sec. You have 10× headroom. When you grow to 1000 tables, you raise workers to 32 — still comfortable.</p>
+    </div>
+
+    <div>
+      <div class="scale-chart">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px;">Load vs Workers over time</div>
+        <div class="scale-bars" id="scaleBars">
+          <!-- Generated by JS -->
+        </div>
+        <div class="scale-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(192,57,43,0.5)"></div>poll load</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(30,132,73,0.5)"></div>active workers</div>
+        </div>
+      </div>
+
+      <div class="diagram" data-label="Autoscale Logic" style="margin-top:16px;">
+        <span class="d-label">Autoscale Logic</span>
+        <br>
+        <span class="d-comment"># Watch queue depth every 10 sec</span><br>
+        <span class="d-green">depth</span> = row_queue.qsize()<br>
+        <br>
+        <span class="d-comment">if</span> depth > <span class="d-red">threshold_high</span>:<br>
+        &nbsp;&nbsp;<span class="d-comment"># writers can't keep up</span><br>
+        &nbsp;&nbsp;writer_pool.<span class="d-green">add_worker</span>()<br>
+        <br>
+        <span class="d-comment">elif</span> depth < <span class="d-blue">threshold_low</span>:<br>
+        &nbsp;&nbsp;<span class="d-comment"># workers idle, save resources</span><br>
+        &nbsp;&nbsp;writer_pool.<span class="d-red">remove_worker</span>()<br>
+        <br>
+        <span class="d-comment"># poll rate math:</span><br>
+        needed = tables_count / avg_interval<br>
+        capacity = worker_count × <span class="d-green">2.0</span> <span class="d-comment"># q/sec</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px;text-align:center;">
+          <div style="font-family:var(--display);font-size:32px;color:var(--autoscale);">184</div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;">tables now</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:6px;">8 workers → 10× headroom</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px;text-align:center;">
+          <div style="font-family:var(--display);font-size:32px;color:var(--decouple);">1000</div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;">tables future</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:6px;">32 workers → 2× headroom</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- SECTION 4 — ODBC / STM -->
+<!-- ═══════════════════════════════════════════════ -->
+<section class="concept-section" id="odbc">
+  <div class="section-stripe">
+    <span class="section-num">04</span>
+    <div class="section-rule"></div>
+    <span class="section-badge badge-odbc">ODBC + 1 Query Per STM</span>
+  </div>
+  <div class="section-title">ONE DOOR.<br>ONE REQUEST.</div>
+  <div class="section-tagline">"ODBC is the translator. The STM rule is why you need one per worker."</div>
+
+  <div class="two-col">
+    <div class="prose">
+      <p><strong>ODBC (Open Database Connectivity)</strong> is a universal translator between your Python code and any database. Instead of writing SQL-Server-specific code, you write ODBC calls. The ODBC driver handles the database dialect. Switch MES databases? New driver, same Python code.</p>
+      <p>An ODBC <strong>connection</strong> is like opening a phone line to the database. A <strong>statement handle (STM)</strong> is the specific conversation you have over that line — one query execution, with its own result set, cursor, and state.</p>
+      <p><strong>1 query per STM</strong> is the critical rule: a statement handle is stateful. It has a cursor position. If you run a second query on the same STM before the first result is fully consumed, the first result is destroyed. Multiple threads sharing one STM = race condition = corrupted data or crashes.</p>
+
+      <div class="callout odbc">
+        <span class="callout-icon">🔌</span>
+        <div class="callout-text"><strong>Why each worker gets its own connection:</strong> ODBC connections are not thread-safe to share. Worker 1 and Worker 2 must each have their own connection + cursor. When they both fire queries simultaneously (async), they're talking to the database on separate lines — no interference.</div>
+      </div>
+
+      <p>This is why you see <code style="font-family:var(--mono);font-size:13px;color:var(--odbc);">connection_pool[worker_id]</code> in the code. Each of the 8 workers has its own dedicated ODBC connection, opened at startup, kept alive, reused for every poll cycle.</p>
+    </div>
+
+    <div>
+      <div class="odbc-visual">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:18px;">What ODBC looks like</div>
+        <div class="odbc-comparison">
+
+          <div class="odbc-row bad">
+            <div class="odbc-row-label">❌ Shared STM (broken)</div>
+            <div class="odbc-stm-flow">
+              <span class="stm-box conn">1 conn</span>
+              <span class="stm-arr">→</span>
+              <span class="stm-box query">W1 query</span>
+              <span class="stm-arr">+</span>
+              <span class="stm-box query">W2 query</span>
+              <span class="stm-arr">→</span>
+              <span class="stm-box close">💥 conflict</span>
+            </div>
+            <div class="stm-cost">W2 overwrites W1's cursor → W1 reads wrong rows or crashes</div>
+          </div>
+
+          <div class="odbc-row good">
+            <div class="odbc-row-label">✓ One connection per worker (correct)</div>
+            <div class="odbc-stm-flow">
+              <span class="stm-box conn">conn-1</span>
+              <span class="stm-arr">→</span>
+              <span class="stm-box query">W1 query</span>
+              <span class="stm-arr">→</span>
+              <span class="stm-box reuse">result ✓</span>
+            </div>
+            <div style="height:6px"></div>
+            <div class="odbc-stm-flow">
+              <span class="stm-box conn">conn-2</span>
+              <span class="stm-arr">→</span>
+              <span class="stm-box query">W2 query</span>
+              <span class="stm-arr">→</span>
+              <span class="stm-box reuse">result ✓</span>
+            </div>
+            <div class="stm-save">Both run simultaneously, isolated → no interference</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="diagram" data-label="Connection Pool Pattern" style="margin-top:16px;">
+        <span class="d-label">Connection Pool Pattern</span>
+        <br>
+        <span class="d-comment"># At startup — create 8 connections</span><br>
+        <span class="d-purple">conn_pool</span> = {}<br>
+        <span class="d-comment">for</span> i <span class="d-comment">in</span> range(<span class="d-blue">MAX_WORKERS</span>):<br>
+        &nbsp;&nbsp;<span class="d-purple">conn_pool</span>[i] = pyodbc.connect(DSN)<br>
+        <br>
+        <span class="d-comment"># Each worker uses its own connection</span><br>
+        <span class="d-comment">def</span> <span class="d-green">poll_table</span>(table, worker_id):<br>
+        &nbsp;&nbsp;conn = <span class="d-purple">conn_pool</span>[worker_id]<br>
+        &nbsp;&nbsp;cursor = conn.<span class="d-blue">cursor</span>()  <span class="d-comment"># fresh STM</span><br>
+        &nbsp;&nbsp;cursor.<span class="d-blue">execute</span>(sql, params)<br>
+        &nbsp;&nbsp;rows = cursor.<span class="d-green">fetchall</span>()<br>
+        &nbsp;&nbsp;<span class="d-comment"># cursor closed, conn reused next time</span>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:18px;margin-top:10px;">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;">Cost of opening a new connection each time</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div style="text-align:center;">
+            <div style="font-family:var(--display);font-size:28px;color:var(--async);">100ms</div>
+            <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">new conn overhead</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-family:var(--display);font-size:28px;color:var(--autoscale);">&lt;1ms</div>
+            <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">reuse existing conn</div>
+          </div>
+        </div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;text-align:center;">With 1000 polls/min, connection reuse saves ~100 seconds/min of overhead</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- HOW THEY WORK TOGETHER -->
+<!-- ═══════════════════════════════════════════════ -->
+<section class="connect-section" id="together">
+  <div class="section-stripe">
+    <span class="section-num" style="color:rgba(255,255,255,0.3);">∑</span>
+    <div class="section-rule"></div>
+    <span class="section-badge" style="background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.7);">How They Connect</span>
+  </div>
+  <div class="section-title">THEY'RE NOT<br>SEPARATE IDEAS.</div>
+  <div class="section-tagline" style="color:rgba(255,255,255,0.4);">Each concept enables the next. Remove any one and the system breaks.</div>
+
+  <div class="connect-grid">
+    <div class="connect-card">
+      <div class="cc-num">1</div>
+      <div class="cc-name async">ODBC + STM</div>
+      <div class="cc-desc">Enables safe concurrent queries. Each worker has its own connection. No shared state, no crashes.</div>
+    </div>
+    <div class="connect-card">
+      <div class="cc-num">2</div>
+      <div class="cc-name decouple">ASYNC</div>
+      <div class="cc-desc">Because each worker has its own ODBC connection, 8 can fire queries simultaneously without waiting for each other.</div>
+    </div>
+    <div class="connect-card">
+      <div class="cc-num">3</div>
+      <div class="cc-name autoscale">DECOUPLING</div>
+      <div class="cc-desc">Because queries are async and fast, the poller produces rows faster than PostgreSQL can consume them. The queue buffer absorbs the gap.</div>
+    </div>
+    <div class="connect-card">
+      <div class="cc-num">4</div>
+      <div class="cc-name odbc">AUTOSCALING</div>
+      <div class="cc-desc">Because the system is decoupled, we can independently scale pollers and writers based on queue depth without touching the other side.</div>
+    </div>
+  </div>
+
+  <div class="connect-flow">
+<span style="color:rgba(255,255,255,0.3);"># The full chain — how all 4 concepts chain together:</span>
+
+<span style="color:#bb8fce;">ODBC conn_pool</span>[worker_id]          <span style="color:rgba(255,255,255,0.25);">← STM rule → each worker isolated</span>
+    ↓
+<span style="color:#e74c3c;">executor.submit</span>(poll_table, ...)    <span style="color:rgba(255,255,255,0.25);">← async → 8 fire simultaneously</span>
+    ↓
+rows found → <span style="color:#5dade2;">row_queue.put</span>(row)      <span style="color:rgba(255,255,255,0.25);">← decoupled → poller free instantly</span>
+    ↓
+<span style="color:#58d68d;">writer.drain</span>(row_queue)             <span style="color:rgba(255,255,255,0.25);">← independent consumer</span>
+    ↓
+<span style="color:rgba(255,255,255,0.3);">if</span> queue_depth > threshold:
+    <span style="color:#58d68d;">writer_pool.scale_up</span>()            <span style="color:rgba(255,255,255,0.25);">← autoscale → responds to load</span>
+<span style="color:rgba(255,255,255,0.3);">elif</span> queue_depth &lt; low_threshold:
+    <span style="color:#e74c3c;">writer_pool.scale_down</span>()          <span style="color:rgba(255,255,255,0.25);">← saves resources when quiet</span>
+  </div>
+</section>
+
+<footer>
+  <div class="f-label">MES Pipeline — Core Concepts v1.0</div>
+  <div class="f-label" style="color:var(--ink);">4 concepts · 1 system</div>
+</footer>
+
+<script>
+// Progress bar
+window.addEventListener('scroll', () => {
+  const total = document.body.scrollHeight - window.innerHeight;
+  document.getElementById('prog').style.width = (scrollY / total * 100) + '%';
+});
+
+// Scroll reveal
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.08 });
+document.querySelectorAll('.concept-section, .connect-section').forEach(el => obs.observe(el));
+
+// Scale chart
+const scaleData = [
+  { label: '6am', load: 20, workers: 4 },
+  { label: '8am', load: 45, workers: 6 },
+  { label: '10am', load: 75, workers: 10 },
+  { label: '12pm', load: 90, workers: 12 },
+  { label: '2pm', load: 85, workers: 11 },
+  { label: '4pm', load: 60, workers: 8 },
+  { label: '6pm', load: 35, workers: 5 },
+  { label: '8pm', load: 15, workers: 3 },
+];
+
+const maxLoad = 100;
+const maxWorkers = 16;
+const barsContainer = document.getElementById('scaleBars');
+
+scaleData.forEach((d, i) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'scale-bar-wrap';
+
+  const loadBar = document.createElement('div');
+  loadBar.className = 'scale-bar load';
+  loadBar.style.height = (d.load / maxLoad * 100) + 'px';
+  loadBar.style.animationDelay = (i * 0.08) + 's';
+
+  const workerBar = document.createElement('div');
+  workerBar.className = 'scale-bar workers';
+  workerBar.style.height = (d.workers / maxWorkers * 100) + 'px';
+  workerBar.style.animationDelay = (i * 0.08 + 0.04) + 's';
+
+  const lbl = document.createElement('div');
+  lbl.className = 'scale-bar-label';
+  lbl.textContent = d.label;
+
+  wrap.appendChild(loadBar);
+  wrap.appendChild(workerBar);
+  wrap.appendChild(lbl);
+  barsContainer.appendChild(wrap);
+});
+</script>
+</body>
+</html>
